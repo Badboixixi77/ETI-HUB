@@ -8,6 +8,7 @@ import {
   Paperclip,
   ArrowLeft,
   ChevronDown,
+  Smile,
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useStore } from "../lib/store";
@@ -135,6 +136,25 @@ export default function Messages() {
 
   const getAttachmentUploadUrl =
     trpc.messaging.getAttachmentUploadUrl.useMutation();
+
+  // ── Reactions ─────────────────────────────────────────────────────
+  const [reactionPickerMsgId, setReactionPickerMsgId] = useState<string | null>(
+    null,
+  );
+  const QUICK_EMOJIS = ["👍", "❤️", "😂", "🎉", "😮", "😢", "🙏", "🔥"];
+
+  const { data: reactions, refetch: refetchReactions } =
+    trpc.messaging.getReactions.useQuery(
+      { channelId: channelId! },
+      { enabled: !!channelId },
+    );
+
+  const toggleReaction = trpc.messaging.toggleReaction.useMutation({
+    onSuccess: () => {
+      refetchReactions();
+      setReactionPickerMsgId(null);
+    },
+  });
 
   const handleAttachment = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -350,44 +370,136 @@ export default function Messages() {
                           </span>
                           <span>{formatDateTime(msg.createdAt)}</span>
                         </div>
-                        <div
-                          className={cn(
-                            "inline-block rounded-2xl px-3 py-2 text-sm leading-relaxed",
-                            isMine
-                              ? "rounded-br-sm bg-brand-900 text-white"
-                              : "rounded-bl-sm bg-ink-100 text-ink-900 dark:bg-ink-800 dark:text-ink-100",
-                          )}
-                        >
-                          <p className="whitespace-pre-wrap break-words">
-                            {msg.content}
-                          </p>
-                          {msg.attachmentUrl && (
-                            <div className="mt-2">
-                              {msg.attachmentType === "image" ? (
-                                <a
-                                  href={msg.attachmentUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                >
-                                  <img
-                                    src={msg.attachmentUrl}
-                                    alt={msg.attachmentName ?? "Image"}
-                                    className="max-w-[200px] rounded-lg"
-                                  />
-                                </a>
-                              ) : (
-                                <a
-                                  href={msg.attachmentUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="flex items-center gap-1 text-xs underline opacity-80"
-                                >
-                                  <Paperclip className="h-3 w-3" />{" "}
-                                  {msg.attachmentName || "Attachment"}
-                                </a>
+                        <div className="relative group">
+                          <div
+                            className={cn(
+                              "inline-block rounded-2xl px-3 py-2 text-sm leading-relaxed",
+                              isMine
+                                ? "rounded-br-sm bg-brand-900 text-white"
+                                : "rounded-bl-sm bg-ink-100 text-ink-900 dark:bg-ink-800 dark:text-ink-100",
+                            )}
+                          >
+                            <p className="whitespace-pre-wrap break-words">
+                              {msg.content}
+                            </p>
+                            {msg.attachmentUrl && (
+                              <div className="mt-2">
+                                {msg.attachmentType === "image" ? (
+                                  <a
+                                    href={msg.attachmentUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                  >
+                                    <img
+                                      src={msg.attachmentUrl}
+                                      alt={msg.attachmentName ?? "Image"}
+                                      className="max-w-[200px] rounded-lg"
+                                    />
+                                  </a>
+                                ) : (
+                                  <a
+                                    href={msg.attachmentUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex items-center gap-1 text-xs underline opacity-80"
+                                  >
+                                    <Paperclip className="h-3 w-3" />{" "}
+                                    {msg.attachmentName || "Attachment"}
+                                  </a>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Reaction picker trigger — shows on hover */}
+                          <button
+                            onClick={() =>
+                              setReactionPickerMsgId(
+                                reactionPickerMsgId === msg.id ? null : msg.id,
+                              )
+                            }
+                            className={cn(
+                              "absolute -top-3 opacity-0 group-hover:opacity-100 transition-opacity",
+                              "flex h-6 w-6 items-center justify-center rounded-full bg-white border border-ink-200 shadow-sm",
+                              "hover:bg-ink-50 dark:bg-ink-700 dark:border-ink-600",
+                              isMine
+                                ? "left-0 -translate-x-1"
+                                : "right-0 translate-x-1",
+                            )}
+                            title="React"
+                          >
+                            <Smile className="h-3.5 w-3.5 text-ink-400" />
+                          </button>
+
+                          {/* Emoji picker */}
+                          {reactionPickerMsgId === msg.id && (
+                            <div
+                              className={cn(
+                                "absolute z-20 -top-11 flex gap-1 bg-white dark:bg-ink-800 border border-ink-200 dark:border-ink-700 rounded-full px-2 py-1.5 shadow-lg",
+                                isMine ? "right-0" : "left-0",
                               )}
+                            >
+                              {QUICK_EMOJIS.map((emoji) => (
+                                <button
+                                  key={emoji}
+                                  onClick={() =>
+                                    toggleReaction.mutate({
+                                      messageId: msg.id,
+                                      emoji,
+                                    })
+                                  }
+                                  className="text-base hover:scale-125 transition-transform p-0.5"
+                                  title={emoji}
+                                >
+                                  {emoji}
+                                </button>
+                              ))}
                             </div>
                           )}
+
+                          {/* Existing reactions */}
+                          {reactions?.[msg.id] &&
+                            Object.keys(reactions[msg.id]).length > 0 && (
+                              <div
+                                className={cn(
+                                  "flex flex-wrap gap-1 mt-1",
+                                  isMine && "justify-end",
+                                )}
+                              >
+                                {Object.entries(reactions[msg.id]).map(
+                                  ([emoji, reactUsers]) => {
+                                    const myReaction = reactUsers.some(
+                                      (u: any) => u.userId === user?.id,
+                                    );
+                                    return (
+                                      <button
+                                        key={emoji}
+                                        onClick={() =>
+                                          toggleReaction.mutate({
+                                            messageId: msg.id,
+                                            emoji,
+                                          })
+                                        }
+                                        title={reactUsers
+                                          .map((u: any) => u.userName)
+                                          .join(", ")}
+                                        className={cn(
+                                          "flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-xs border transition-colors",
+                                          myReaction
+                                            ? "bg-brand-100 border-brand-300 text-brand-700 dark:bg-brand-900/30 dark:border-brand-700"
+                                            : "bg-ink-100 border-ink-200 text-ink-600 hover:bg-ink-200 dark:bg-ink-800 dark:border-ink-700",
+                                        )}
+                                      >
+                                        <span>{emoji}</span>
+                                        <span className="font-medium">
+                                          {reactUsers.length}
+                                        </span>
+                                      </button>
+                                    );
+                                  },
+                                )}
+                              </div>
+                            )}
                         </div>
                       </div>
                     </div>

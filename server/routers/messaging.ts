@@ -266,4 +266,80 @@ export const messagingRouter = router({
       const fileUrl = `https://${process.env.S3_BUCKET}.s3.${process.env.S3_REGION || 'eu-west-2'}.amazonaws.com/${key}`;
       return { uploadUrl, key, fileUrl };
     }),
+
+  // ── Message Reactions ──────────────────────────────────────────────
+
+  // Toggle a reaction on a message — adds if not present, removes if already reacted
+  toggleReaction: protectedProcedure
+    .input(z.object({
+      messageId: z.string().uuid(),
+      emoji: z.string().min(1).max(10),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const userId = ctx.user!.id;
+
+      // Check if reaction already exists
+      const existing = await db
+        .select()
+        .from(schema.messageReactions)
+        .where(
+          and(
+            eq(schema.messageReactions.messageId, input.messageId),
+            eq(schema.messageReactions.userId, userId),
+            eq(schema.messageReactions.emoji, input.emoji),
+          )
+        )
+        .limit(1);
+
+      if (existing.length > 0) {
+        // Remove reaction
+        await db
+          .delete(schema.messageReactions)
+          .where(eq(schema.messageReactions.id, existing[0].id));
+        return { action: 'removed', emoji: input.emoji };
+      } else {
+        // Add reaction
+        await db.insert(schema.messageReactions).values({
+          messageId: input.messageId,
+          userId,
+          emoji: input.emoji,
+        });
+        return { action: 'added', emoji: input.emoji };
+      }
+    }),
+
+  // Get all reactions for messages in a channel (grouped by messageId)
+  getReactions: protectedProcedure
+    .input(z.object({ channelId: z.string().uuid() }))
+    .query(async ({ input }) => {
+      // Get all message IDs in the channel
+      const channelMessages = await db
+        .select({ id: schema.messages.id })
+        .from(schema.messages)
+        .where(eq(schema.messages.channelId, input.channelId));
+
+      if (channelMessages.length === 0) return {};
+
+      const messageIds = channelMessages.map((m) => m.id);
+
+      const reactions = await db
+        .select({
+          messageId: schema.messageReactions.messageId,
+          emoji: schema.messageReactions.emoji,
+          userId: schema.messageReactions.userId,
+          userName: schema.users.name,
+        })
+        .from(schema.messageReactions)
+        .leftJoin(schema.users, eq(schema.messageReactions.userId, schema.users.id))
+        .where(inArray(schema.messageReactions.messageId, messageIds));
+
+      // Group by messageId → emoji → list of users
+      const grouped: Record<string, Record<string, { userId: string; userName: string }[]>> = {};
+      for (const r of reactions) {
+        if (!grouped[r.messageId]) grouped[r.messageId] = {};
+        if (!grouped[r.messageId][r.emoji]) grouped[r.messageId][r.emoji] = [];
+        grouped[r.messageId][r.emoji].push({ userId: r.userId, userName: r.userName ?? 'Unknown' });
+      }
+      return grouped;
+    }),
 });

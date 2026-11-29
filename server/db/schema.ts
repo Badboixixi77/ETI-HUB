@@ -116,7 +116,7 @@ export const notificationPreferences = pgTable('notification_preferences', {
     .references(() => users.id, { onDelete: 'cascade' }),
   emailOnTaskAssigned: boolean('email_on_task_assigned').notNull().default(true),
   emailOnTaskUpdated: boolean('email_on_task_updated').notNull().default(true),
-  emailOnMessage: boolean('email_on_message').notNull().default(false),
+  emailOnMessage: boolean('email_on_message').notNull().default(true),
   emailOnAnnouncement: boolean('email_on_announcement').notNull().default(true),
 });
 
@@ -235,6 +235,21 @@ export const messageReadReceipts = pgTable('message_read_receipts', {
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
   readAt: timestamp('read_at').defaultNow().notNull(),
+});
+
+// ── Message Reactions ────────────────────────────────────────────────
+// Stores emoji reactions on messages — e.g. 👍 ❤️ 😂 🎉 😮 😢
+// One row per (messageId, userId, emoji) — unique constraint prevents duplicates.
+export const messageReactions = pgTable('message_reactions', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  messageId: uuid('message_id')
+    .notNull()
+    .references(() => messages.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  emoji: varchar('emoji', { length: 10 }).notNull(), // e.g. "👍", "❤️", "😂"
+  createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
 // ── Operations Board (Kanban) ────────────────────────────────────────
@@ -387,11 +402,17 @@ export const messagesRelations = relations(messages, ({ one, many }) => ({
   channel: one(channels, { fields: [messages.channelId], references: [channels.id] }),
   sender: one(users, { fields: [messages.senderId], references: [users.id] }),
   readReceipts: many(messageReadReceipts),
+  reactions: many(messageReactions),
 }));
 
 export const messageReadReceiptsRelations = relations(messageReadReceipts, ({ one }) => ({
   message: one(messages, { fields: [messageReadReceipts.messageId], references: [messages.id] }),
   user: one(users, { fields: [messageReadReceipts.userId], references: [users.id] }),
+}));
+
+export const messageReactionsRelations = relations(messageReactions, ({ one }) => ({
+  message: one(messages, { fields: [messageReactions.messageId], references: [messages.id] }),
+  user: one(users, { fields: [messageReactions.userId], references: [users.id] }),
 }));
 
 export const boardItemsRelations = relations(boardItems, ({ one }) => ({

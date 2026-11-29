@@ -199,6 +199,21 @@ server.listen(PORT, async () => {
     await db.execute(sql`ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS "targetType" varchar(64)`);
     await db.execute(sql`ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS "targetId" varchar(255)`);
     await db.execute(sql`ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS "userAgent" text`);
+    // Create message_reactions table if it doesn't exist
+    await db.execute(sql`
+      CREATE TABLE IF NOT EXISTS message_reactions (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        message_id uuid NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+        user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        emoji varchar(10) NOT NULL,
+        created_at timestamp NOT NULL DEFAULT now()
+      )
+    `);
+    // Unique constraint to prevent duplicate reactions
+    await db.execute(sql`
+      CREATE UNIQUE INDEX IF NOT EXISTS message_reactions_unique
+      ON message_reactions(message_id, user_id, emoji)
+    `);
     console.log('[Startup] Schema columns verified ✅');
   } catch (err) {
     console.warn('[Startup] Schema migration warning:', (err as Error).message?.slice(0, 100));
