@@ -109,7 +109,8 @@ export const documentsRouter = router({
       });
 
       const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 300 });
-      return { uploadUrl, key };
+      const fileUrl = `https://${BUCKET}.s3.${process.env.S3_REGION || 'eu-north-1'}.amazonaws.com/${key}`;
+      return { uploadUrl, key, fileUrl };
     }),
 
   // Create a document record (after upload to S3)
@@ -223,5 +224,53 @@ export const documentsRouter = router({
       }
 
       return { success: true };
+    }),
+
+  // Get a presigned download URL — expires in 15 minutes
+  // Every access is logged in the audit trail
+  getDownloadUrl: protectedProcedure
+    .input(z.object({ versionId: z.string().uuid() }))
+    .query(async ({ input, ctx }) => {
+      if (!process.env.AWS_ACCESS_KEY_ID || !process.env.S3_BUCKET) {
+        throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Storage not configured' });
+      }
+
+      const [version] = await db
+        .select()
+        .from(schema.documentVersions)
+        .where(eq(schema.documentVersions.id, input.versionId))
+        .limit(1);
+
+      if (!version) throw new TRPCError({ code: 'NOT_FOUND', message: 'Version not found' });
+
+      const [doc] = await db
+        .select()
+        .from(schema.documents)
+        .where(eq(schema.documents.id, version.documentId))
+        .limit(1);
+
+      if (!doc) throw new TRPCError({ code: 'NOT_FOUND', message: 'Document not found' });
+
+      const userRole = ctx.user!.role as Role;
+      const allowedRoles = (doc.allowedRoles ?? []) as Role[];
+      if (allowedRoles.length > 0 && !allowedRoles.includes(userRole) && ctx.user!.role !== 'admin') {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'You do not have access to this document' });
+      }
+
+      const { GetObjectCommand } = await import('@aws-sdk/client-s3');
+      const command = new GetObjectCommand({ Bucket: BUCKET, Key: version.fileKey });
+      const downloadUrl = await getSignedUrl(s3, command, { expiresIn: 900 });
+
+      await insertAuditLog({
+        userId: ctx.user!.id,
+        userEmail: ctx.user!.email,
+        action: 'document_access',
+        targetType: 'document',
+        targetId: doc.id,
+        target: doc.name,
+        details: { versionId: version.id },
+      });
+
+      return { downloadUrl };
     }),
 });

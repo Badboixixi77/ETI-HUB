@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { FileText, Upload, Trash2, File, ChevronRight } from "lucide-react";
+import {
+  FileText,
+  Upload,
+  Trash2,
+  File,
+  ChevronRight,
+  Download,
+} from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useStore } from "../lib/store";
 import { Avatar } from "../components/Avatar";
@@ -7,6 +14,50 @@ import { InlineLoader, Spinner } from "../components/Loading";
 import { Modal } from "../components/Modal";
 import { toast } from "../components/Toast";
 import { formatDate } from "../lib/utils";
+
+// Download button — fetches a presigned URL and opens it
+function DownloadButton({
+  versionId,
+  fileName,
+}: {
+  versionId: string;
+  fileName: string;
+}) {
+  const { data, isLoading } = trpc.documents.getDownloadUrl.useQuery(
+    { versionId },
+    { enabled: false, retry: false },
+  );
+  const utils = trpc.useUtils();
+
+  async function handleDownload() {
+    try {
+      const result = await utils.documents.getDownloadUrl.fetch({ versionId });
+      if (result?.downloadUrl) {
+        const a = document.createElement("a");
+        a.href = result.downloadUrl;
+        a.download = fileName;
+        a.target = "_blank";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Download failed");
+    }
+  }
+
+  return (
+    <button
+      onClick={handleDownload}
+      disabled={isLoading}
+      className="flex items-center gap-1 rounded-lg border border-ink-200 px-2 py-1 text-xs text-ink-600 hover:bg-ink-50 dark:border-ink-700 dark:text-ink-400 dark:hover:bg-ink-800"
+      title="Download"
+    >
+      <Download className="h-3 w-3" />
+      Download
+    </button>
+  );
+}
 
 const categoryLabels: Record<string, string> = {
   contract: "Contracts",
@@ -203,6 +254,11 @@ export default function DocumentVault() {
                         </p>
                       </div>
                     </div>
+                    {/* Download button for each version */}
+                    <DownloadButton
+                      versionId={v.id}
+                      fileName={`${doc.name}-v${v.version}.pdf`}
+                    />
                   </div>
                 ))}
               </div>
