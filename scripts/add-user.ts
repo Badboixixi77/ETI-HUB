@@ -16,7 +16,7 @@ const NEW_USERS = [
     name: 'Omotoso Jesupemi',
     role: 'support',
     title: 'ETI Market',
-    password: 'etihub2024',
+    password: process.env.SEED_PASSWORD ?? 'CHANGE_ME',
   },
 ];
 

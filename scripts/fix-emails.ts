@@ -109,7 +109,7 @@ const NEW_USER = {
   name: 'Faizat Adebayo',
   role: 'support' as const,
   title: 'Supplier Acquisition',
-  password: 'etihub2024',
+  password: process.env.SEED_PASSWORD ?? 'CHANGE_ME',
 };
 
 async function run() {

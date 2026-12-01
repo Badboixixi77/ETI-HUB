@@ -67,7 +67,7 @@ async function run() {
 
       // Hash the default password with bcrypt cost 12
       const bcrypt = await import('bcrypt');
-      const hash = await bcrypt.hash('etihub2024', 12);
+      const hash = await bcrypt.hash(process.env.SEED_PASSWORD ?? 'CHANGE_ME', 12);
 
       await client.query(
         `INSERT INTO users (id, email, name, role, title, password_hash, is_active, created_at, updated_at)
@@ -118,7 +118,7 @@ async function run() {
 
     console.log('\n✅ Done! Maxwell can now log in with:');
     console.log('   Email:    maxwell.okosun@eti-trade.com');
-    console.log('   Password: etihub2024\n');
+    console.log('   Password: [redacted]\n');
 
   } finally {
     client.release();

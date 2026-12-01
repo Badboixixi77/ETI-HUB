@@ -426,7 +426,7 @@ The database seed (`npm run db:seed`) creates:
 | Idowu | idowu@etiandpartners.com | operations |
 | Zaynab | zaynab@etiandpartners.com | support |
 
-All initial passwords: `etihub2024`
+All initial passwords: `[SEEDED — see environment]`
 
 **Default Channels (4):** #general, #operations, #finance, #engineering — all 6 members added
 
@@ -463,7 +463,7 @@ What's needed:
 - Estimated effort: 2 hours
 
 **D. First-Login Password Change Prompt**
-All team members are seeded with `etihub2024`. There is no mechanism to force or prompt a password change. Any team member could forget and leave the default password in place indefinitely.
+All team members are seeded with `[SEEDED — see environment]`. There is no mechanism to force or prompt a password change. Any team member could forget and leave the default password in place indefinitely.
 
 What's needed:
 - A `passwordChangedAt` column on the users table

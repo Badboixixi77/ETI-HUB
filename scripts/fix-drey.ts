@@ -41,7 +41,7 @@ async function run() {
       }
     } else {
       // Create Drey Idowu fresh
-      const hash = await bcrypt.hash('etihub2024', 12);
+      const hash = await bcrypt.hash(process.env.SEED_PASSWORD ?? 'CHANGE_ME', 12);
 
       const { rows: [newUser] } = await client.query(
         `INSERT INTO users (id, email, name, role, title, password_hash, is_active, created_at, updated_at)

@@ -29,7 +29,7 @@ async function seed() {
       continue;
     }
 
-    const passwordHash = await hashPassword('etihub2024');
+    const passwordHash = await hashPassword(process.env.SEED_PASSWORD ?? 'CHANGE_ME');
     const [user] = await db
       .insert(schema.users)
       .values({
@@ -89,7 +89,7 @@ async function seed() {
   // The platform starts clean — real data only.
 
   console.log('\n✅ Seed complete!');
-  console.log('\nAll team members use the password: etihub2024');
+  console.log('\nAll team members use the password: [redacted]');
   process.exit(0);
 }
 
