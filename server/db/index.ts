@@ -42,5 +42,7 @@ export async function insertAuditLog(params: AuditLogParams): Promise<void> {
       ipAddress: params.ipAddress ?? null,
       userAgent: params.userAgent ?? null,
     } as any)
-    .catch(() => {});
+    .catch((err) => {
+      console.warn('[AuditLog] Failed to insert:', err?.message?.slice(0, 100));
+    });
 }
