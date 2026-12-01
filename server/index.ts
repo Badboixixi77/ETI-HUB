@@ -194,11 +194,11 @@ server.listen(PORT, async () => {
     const { sql } = await import('drizzle-orm');
     // Add password_changed_at if it doesn't exist
     await db.execute(sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS "passwordChangedAt" timestamp`);
-    // Add audit log columns if they don't exist
-    await db.execute(sql`ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS "userEmail" varchar(320)`);
-    await db.execute(sql`ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS "targetType" varchar(64)`);
-    await db.execute(sql`ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS "targetId" varchar(255)`);
-    await db.execute(sql`ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS "userAgent" text`);
+    // Add audit log columns — using snake_case to match Drizzle schema
+    await db.execute(sql`ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS "user_email" varchar(320)`);
+    await db.execute(sql`ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS "target_type" varchar(100)`);
+    await db.execute(sql`ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS "target_id" varchar(255)`);
+    await db.execute(sql`ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS "user_agent" varchar(500)`);
     // Create message_reactions table if it doesn't exist
     await db.execute(sql`
       CREATE TABLE IF NOT EXISTS message_reactions (
