@@ -652,116 +652,109 @@ function SessionsTab() {
 
 function AuditTab() {
   const [page, setPage] = useState(1);
-  const [filterAction, setFilterAction] = useState("");
+  const [filterAction, setFilterAction] = useState('');
+  const [filterUserId, setFilterUserId] = useState('');
+  const [showLoginOnly, setShowLoginOnly] = useState(false);
+
+  const { data: users } = trpc.users.list.useQuery();
   const { data, isLoading } = trpc.audit.list.useQuery({
     page,
     limit: 25,
-    action: filterAction || undefined,
+    action: showLoginOnly ? 'login' : (filterAction || undefined),
+    userId: filterUserId || undefined,
   });
 
   const actionOptions = [
-    "login",
-    "logout",
-    "password_change",
-    "role_change",
-    "user_invite",
-    "user_deactivate",
-    "document_upload",
-    "document_delete",
-    "announcement_create",
-    "announcement_delete",
-    "task_delete",
-    "admin_action",
-    // Legacy action names
-    "password_changed",
-    "task_deleted",
-    "document_uploaded",
-    "announcement_created",
-    "revoke_other_sessions",
-    "role_changed",
+    'login','logout','password_change','role_change','user_invite',
+    'user_deactivate','document_upload','document_delete','document_access',
+    'announcement_create','announcement_delete','task_delete','admin_action',
   ];
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <h2 className="flex items-center gap-2 font-semibold">
-          <ClipboardList className="h-4 w-4" /> Audit Log
+          <ClipboardList className="h-4 w-4" />
+          {showLoginOnly ? 'Login Activity' : 'Audit Log'}
         </h2>
-        <select
-          className="input w-auto py-1.5 text-sm"
-          value={filterAction}
-          onChange={(e) => {
-            setFilterAction(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">All actions</option>
-          {actionOptions.map((a) => (
-            <option key={a} value={a}>
-              {a.replace(/_/g, " ")}
-            </option>
-          ))}
-        </select>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            onClick={() => { setShowLoginOnly(!showLoginOnly); setPage(1); setFilterAction(''); }}
+            className={`btn text-xs py-1 px-3 ${showLoginOnly ? 'btn-primary' : 'btn-secondary'}`}
+          >
+            {showLoginOnly ? '🟢 Logins only' : 'Show logins only'}
+          </button>
+          {!showLoginOnly && (
+            <>
+              <select
+                className="input w-auto py-1.5 text-sm"
+                value={filterUserId}
+                onChange={(e) => { setFilterUserId(e.target.value); setPage(1); }}
+              >
+                <option value="">All users</option>
+                {users?.map((u: any) => (
+                  <option key={u.id} value={u.id}>{u.name}</option>
+                ))}
+              </select>
+              <select
+                className="input w-auto py-1.5 text-sm"
+                value={filterAction}
+                onChange={(e) => { setFilterAction(e.target.value); setPage(1); }}
+              >
+                <option value="">All actions</option>
+                {actionOptions.map((a) => (
+                  <option key={a} value={a}>{a.replace(/_/g, ' ')}</option>
+                ))}
+              </select>
+            </>
+          )}
+        </div>
       </div>
+
       {isLoading ? (
         <InlineLoader />
       ) : (
         <div className="card divide-y divide-ink-100 dark:divide-ink-800">
           {data?.rows.length ? (
             data.rows.map((row) => (
-              <div key={row.id} className="flex items-start gap-3 px-4 py-3">
+              <div key={row.id} className="flex items-start justify-between gap-3 px-4 py-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="badge bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-300 text-xs">
-                      {row.action.replace(/_/g, " ")}
+                    {showLoginOnly && <span className="w-2 h-2 rounded-full bg-green-400 flex-shrink-0" />}
+                    <span className="font-medium text-sm">
+                      {row.user?.name ?? row.userEmail ?? 'Unknown'}
                     </span>
-                    {row.target && (
-                      <span className="text-sm font-medium truncate">
-                        {row.target}
+                    {!showLoginOnly && (
+                      <span className="badge bg-ink-100 text-ink-700 dark:bg-ink-800 dark:text-ink-300 text-xs">
+                        {row.action.replace(/_/g, ' ')}
                       </span>
+                    )}
+                    {row.target && !showLoginOnly && (
+                      <span className="text-sm truncate">{row.target}</span>
                     )}
                   </div>
                   <p className="mt-0.5 text-xs text-ink-400">
-                    {row.user?.name ?? row.userEmail ?? "System"} ·{" "}
-                    {row.ipAddress ?? "unknown IP"} ·{" "}
-                    {formatRelative(row.createdAt)}
+                    {row.userEmail ?? ''} · {row.ipAddress ?? 'unknown IP'}
                   </p>
-                  {row.details &&
-                    Object.keys(row.details as Record<string, unknown>).length >
-                      0 && (
-                      <p className="mt-0.5 truncate text-xs text-ink-400">
-                        {JSON.stringify(row.details)}
-                      </p>
-                    )}
+                </div>
+                <div className="text-right text-xs text-ink-400 flex-shrink-0">
+                  {formatRelative(row.createdAt)}
                 </div>
               </div>
             ))
           ) : (
             <div className="px-4 py-10 text-center text-sm text-ink-400">
-              No audit logs yet
+              No records found
             </div>
           )}
         </div>
       )}
+
       {data && data.pages > 1 && (
         <div className="flex items-center justify-center gap-3">
-          <button
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page === 1}
-            className="btn btn-secondary"
-          >
-            Prev
-          </button>
-          <span className="text-sm text-ink-500">
-            Page {page} of {data.pages}
-          </span>
-          <button
-            onClick={() => setPage((p) => Math.min(data.pages, p + 1))}
-            disabled={page === data.pages}
-            className="btn btn-secondary"
-          >
-            Next
-          </button>
+          <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="btn btn-secondary">Prev</button>
+          <span className="text-sm text-ink-500">Page {page} of {data.pages}</span>
+          <button onClick={() => setPage((p) => Math.min(data.pages, p + 1))} disabled={page === data.pages} className="btn btn-secondary">Next</button>
         </div>
       )}
     </div>
