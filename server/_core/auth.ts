@@ -104,6 +104,9 @@ export function toSafeUser(user: typeof schema.users.$inferSelect): SafeUser {
 }
 
 export function hasRole(userRole: Role, allowedRoles: Role[]): boolean {
-  if (userRole === 'admin') return true;
+  // admin and developer both have full admin privileges.
+  // The Director sets role=developer for the lead engineer in ETI Hub
+  // so the displayed title stays "developer" while access is unrestricted.
+  if (userRole === 'admin' || userRole === 'developer') return true;
   return allowedRoles.includes(userRole);
 }
