@@ -26,7 +26,11 @@ export const announcementsRouter = router({
       isRead: readSet.has(a.id),
       createdAt: a.createdAt.toISOString(),
       updatedAt: a.updatedAt.toISOString(),
-    }));
+    })).sort((a, b) => {
+      // Unread always above read; within same read status, newest first
+      if (a.isRead !== b.isRead) return a.isRead ? 1 : -1;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
   }),
 
   // Get pinned announcements (for dashboard)
