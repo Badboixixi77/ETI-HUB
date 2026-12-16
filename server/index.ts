@@ -173,9 +173,21 @@ export function pushNotificationToUser(userId: string, notification: {
 if (isProd) {
   // When compiled: dist/server/server/index.js → go up 3 levels to reach dist/client
   const clientPath = path.join(__dirname, '..', '..', 'client');
-  app.use(express.static(clientPath));
+
+  // Hashed JS/CSS assets — cache for 1 year (they get new hashes on every build)
+  app.use('/assets', express.static(path.join(clientPath, 'assets'), {
+    maxAge: '1y',
+    immutable: true,
+  }));
+
+  // Everything else (index.html, icons, manifest) — never cache so deploys are instant
+  app.use(express.static(clientPath, { maxAge: 0 }));
+
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api')) return next();
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
     res.sendFile(path.join(clientPath, 'index.html'));
   });
 }
