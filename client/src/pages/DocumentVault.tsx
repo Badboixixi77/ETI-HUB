@@ -265,7 +265,8 @@ export default function DocumentVault() {
             </div>
 
             {/* Delete (admin only) */}
-            {currentUser?.role === "admin" && (
+            {(currentUser?.role === "admin" ||
+              currentUser?.role === "developer") && (
               <button
                 onClick={() => {
                   if (confirm("Delete this document?")) {

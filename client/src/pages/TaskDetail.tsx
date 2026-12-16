@@ -80,7 +80,9 @@ export default function TaskDetail() {
   const status = task.status as TaskStatus;
   const priority = task.priority as TaskPriority;
   const canDelete =
-    task.createdBy === currentUser?.id || currentUser?.role === "admin";
+    task.createdBy === currentUser?.id ||
+    currentUser?.role === "admin" ||
+    currentUser?.role === "developer";
 
   const startEdit = () => {
     setEditTitle(task.title);

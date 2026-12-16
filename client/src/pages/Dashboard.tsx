@@ -50,7 +50,7 @@ export default function Dashboard() {
 
   if (isLoading || !data) return <InlineLoader />;
 
-  const isAdmin = user?.role === "admin";
+  const isAdmin = user?.role === "admin" || user?.role === "developer";
   const isProduction = import.meta.env.PROD;
   const passwordNeverChanged = user && !user.passwordChangedAt;
 

@@ -46,7 +46,7 @@ const roleColors: Record<Role, string> = {
 export default function Settings() {
   const { user } = useStore();
   const [searchParams] = useSearchParams();
-  const isAdmin = user?.role === "admin";
+  const isAdmin = user?.role === "admin" || user?.role === "developer";
 
   // Allow deep-linking to a specific tab via ?tab=profile etc.
   const initialTab = (searchParams.get("tab") as Tab) || "profile";
