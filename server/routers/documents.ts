@@ -198,7 +198,7 @@ export const documentsRouter = router({
   delete: protectedProcedure
     .input(z.object({ id: z.string().uuid() }))
     .mutation(async ({ input, ctx }) => {
-      if (ctx.user!.role !== 'admin') {
+      if (ctx.user!.role !== 'admin' && ctx.user!.role !== 'developer') {
         throw new TRPCError({ code: 'FORBIDDEN', message: 'Only admins can delete documents' });
       }
 
